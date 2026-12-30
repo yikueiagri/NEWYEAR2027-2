@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow,noarchive,nosnippet,noimageindex">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'sha256-HId+cO+uRfmc7A2/BJ5gljfGwJ5UrfcPl9NaSrlLKjs=' blob:; style-src 'unsafe-inline'; font-src blob:; img-src data: blob:; connect-src 'self'; media-src blob:; worker-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'sha256-0iIKMMJviPy2DDvp6Xl8gFWSHWIQpkZ6mVRS2opncFA=' blob:; style-src 'unsafe-inline'; font-src blob:; img-src data: blob:; connect-src 'self'; media-src blob:; worker-src 'none'">
 <meta name="theme-color" content="#de4d33">
 <title>2027 花蓮年貨大街｜受邀試閱</title>
 <link rel="icon" href="data:,">
@@ -134,7 +134,7 @@ button:focus-visible{outline:3px solid #b87328;outline-offset:3px}
 
 <script>(()=>{
 'use strict'
-const config={"rounds":600000,"salt":"MG/3kgB29NKmGJqASIXi4g==","iv":"tPD+P5NbAeN8TVbU","checkIV":"LoxhBB/yzV2whQld","check":"F7U88S3V+R40lmF/mdO5j9pRYVtPv3TJAZBBcRrFBus=","files":["review-0a70e9f2cbe65588-000.bin","review-0a70e9f2cbe65588-001.bin","review-0a70e9f2cbe65588-002.bin","review-0a70e9f2cbe65588-003.bin","review-0a70e9f2cbe65588-004.bin","review-0a70e9f2cbe65588-005.bin","review-0a70e9f2cbe65588-006.bin","review-0a70e9f2cbe65588-007.bin","review-0a70e9f2cbe65588-008.bin","review-0a70e9f2cbe65588-009.bin"]}, id=s=>document.getElementById(s)
+const config={"movieIV":"CS28bmmza/EsIRho","parts":["review-3df934bf23e8a21d-005.bin","review-3df934bf23e8a21d-006.bin","review-3df934bf23e8a21d-007.bin","review-3df934bf23e8a21d-008.bin","review-3df934bf23e8a21d-009.bin","review-3df934bf23e8a21d-010.bin","review-3df934bf23e8a21d-011.bin","review-3df934bf23e8a21d-012.bin","review-3df934bf23e8a21d-013.bin","review-3df934bf23e8a21d-014.bin","review-3df934bf23e8a21d-015.bin","review-3df934bf23e8a21d-016.bin","review-3df934bf23e8a21d-017.bin","review-3df934bf23e8a21d-018.bin"],"rounds":600000,"salt":"jbFD8HldEfyBl21h5/VSKA==","iv":"tjQhTekqSTOaiT0O","checkIV":"8BugJkyMFMNHifdA","check":"cuWrPwH04rpah6BW06XRk3PkCnw/tLWIZdhJvDX7j08=","files":["review-3df934bf23e8a21d-000.bin","review-3df934bf23e8a21d-001.bin","review-3df934bf23e8a21d-002.bin","review-3df934bf23e8a21d-003.bin","review-3df934bf23e8a21d-004.bin"]}, id=s=>document.getElementById(s)
 const un64=s=>Uint8Array.fromBase64?Uint8Array.fromBase64(s):Uint8Array.from(atob(s),c=>c.charCodeAt(0))
 const input=id('password'),login=id('login'),status=id('status'),button=id('submit'),eye=id('reveal')
 const progress=(msg,error=false)=>{status.textContent=msg;status.classList.toggle('error',error)}
@@ -150,17 +150,18 @@ window.addEventListener('pagehide',()=>{
 })
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 const decrypt=(key,iv,cipher)=>crypto.subtle.decrypt({name:'AES-GCM',iv:un64(iv)},key,cipher)
-async function loadParts(){
-  const embedded=id('offline')
+const offlineMovie=id('offlineMovie')
+async function loadParts(parts=config.files,report=progress,signal){
+  const embedded=parts===config.files?id('offline'):offlineMovie
   if(embedded) return un64(embedded.textContent)
-  const chunks=[],queue=config.files.entries()
+  const chunks=[],queue=parts.entries()
   let done=0
   async function next(){
     for(const [n,file] of queue){
-      const response=await fetch('./'+file,{credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'})
+      const response=await fetch('./'+file,{signal,credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'})
       if(!response.ok)throw Error('network')
       chunks[n]=await response.arrayBuffer()
-      progress('載入試閱內容　'+Math.round((++done/config.files.length)*100)+'%')
+      report((signal?'影片下載中　':'載入試閱內容　')+Math.round((++done/parts.length)*100)+'%')
     }
   }
   await Promise.all([next(),next(),next(),next()])
@@ -215,6 +216,16 @@ login.onsubmit=async e=>{
     progress('載入試閱內容…')
     const cipher=await loadParts()
     progress('正在開啟網站…')
+    let cached
+    window.loadIntro=async(report,signal)=>{
+      if(cached)return cached
+      report('正在準備影片…')
+      const bytes=await loadParts(config.parts,report,signal)
+      const raw=await decrypt(key,config.movieIV,bytes)
+      if(signal.aborted)throw Error('cancelled')
+      cached=URL.createObjectURL(new Blob([raw],{type:'video/mp4'}))
+      return cached
+    }
     await mount(await decrypt(key,config.iv,cipher))
   }catch{
     progress('試閱內容載入失敗，請確認連線並重新整理。',true)
